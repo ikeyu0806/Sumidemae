@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'history.dart';
 import 'models.dart';
 
 /// Talks to `SystemProbe.swift`.
 class Probe {
   static const _channel = MethodChannel('dev.ikeyu.sumidemae/probe');
 
-  Future<Snapshot> snapshot() async {
-    final m = await _channel.invokeMapMethod<Object?, Object?>('snapshot');
+  /// With [detail], also energy impact and the like, which are dearer to read.
+  Future<Snapshot> snapshot({bool detail = false}) async {
+    final m = await _channel.invokeMapMethod<Object?, Object?>('snapshot', {
+      'detail': detail,
+    });
     return m == null ? Snapshot.empty : Snapshot.fromMap(m);
   }
 
@@ -41,6 +45,10 @@ class Sampler extends ChangeNotifier {
 
   Snapshot snapshot = Snapshot.empty;
   List<ListeningPort> ports = const [];
+  final History history = History();
+
+  /// Whether the process list is on screen, and needs all its columns.
+  bool detail = false;
   DateTime? updatedAt;
   Object? error;
 
@@ -60,7 +68,8 @@ class Sampler extends ChangeNotifier {
     if (_busy) return;
     _busy = true;
     try {
-      snapshot = await probe.snapshot();
+      snapshot = await probe.snapshot(detail: detail);
+      history.add(snapshot, DateTime.now());
       // lsof is slower; every other tick is plenty for ports.
       if (force || _tick.isEven) ports = await probe.listeningPorts();
       _tick++;

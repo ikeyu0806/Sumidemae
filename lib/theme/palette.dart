@@ -30,6 +30,8 @@ class SumiPalette {
     required this.water,
     required this.iron,
     required this.ironLight,
+    required this.seriesA,
+    required this.seriesB,
   });
 
   final Brightness brightness;
@@ -81,6 +83,11 @@ class SumiPalette {
   final Color iron;
   final Color ironLight;
 
+  /// 藍 and 朽葉: the two lines of a chart. Picked to stay apart for color-blind
+  /// readers on [surface]; not for states, which are [warning] and [failure].
+  final Color seriesA;
+  final Color seriesB;
+
   static SumiPalette of(BuildContext context) =>
       MediaQuery.platformBrightnessOf(context) == Brightness.dark ? night : day;
 
@@ -120,6 +127,8 @@ class SumiPalette {
     water: Color(0xFF6F928B),
     iron: Color(0xFF3A3B38),
     ironLight: Color(0xFF55564F),
+    seriesA: Color(0xFF2B6CA3),
+    seriesB: Color(0xFFB5652A),
   );
 
   static const SumiPalette night = SumiPalette(
@@ -149,5 +158,7 @@ class SumiPalette {
     water: Color(0xFF6E9A92),
     iron: Color(0xFF111210),
     ironLight: Color(0xFF3C3D38),
+    seriesA: Color(0xFF5796CF),
+    seriesB: Color(0xFFC77F3A),
   );
 }

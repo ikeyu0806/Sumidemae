@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 import FlutterMacOS
 
-/// Reads the machine's 火加減 (CPU per core, memory, heat, processes and
-/// listening ports) and hands it to Dart over `dev.ikeyu.sumidemae/probe`.
+/// Reads the machine's 火加減 (CPU per core, memory, heat, processes,
+/// listening ports and everything in `MachineProbe`) and hands it to Dart over `dev.ikeyu.sumidemae/probe`.
 ///
 /// CPU percentages are computed here from the difference with the previous
 /// `snapshot` call, so Dart only has to poll.
@@ -16,6 +16,13 @@ final class SystemProbe {
   private var lastProcTimes: [pid_t: UInt64] = [:]
   private var lastSampleAt: UInt64 = 0
   private var userNames: [uid_t: String] = [:]
+  private var lastProcDisk: [pid_t: (read: UInt64, write: UInt64)] = [:]
+  private var lastProcNet: [pid_t: MachineProbe.Traffic] = [:]
+  private var lastProcGpu: [pid_t: UInt64] = [:]
+  private var swapIn = RateMeter(), swapOut = RateMeter()
+  private var cpuUser = 0.0, cpuSystem = 0.0
+  private let machine = MachineProbe()
+  private let extras = ProcessProbe()
 
   /// Apple Silicon reports task times in mach ticks; this converts to ns.
   private let timebase: (numer: UInt64, denom: UInt64) = {
@@ -30,8 +37,10 @@ final class SystemProbe {
       guard let self = self else { return result(nil) }
       switch call.method {
       case "snapshot":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let detail = args["detail"] as? Bool ?? false
         self.queue.async {
-          let snap = self.snapshot()
+          let snap = self.snapshot(detail: detail)
           DispatchQueue.main.async { result(snap) }
         }
       case "listeningPorts":
@@ -58,15 +67,19 @@ final class SystemProbe {
 
   // MARK: - Snapshot
 
-  private func snapshot() -> [String: Any] {
+  private func snapshot(detail: Bool) -> [String: Any] {
     let now = mach_absolute_time()
     let wallNs = lastSampleAt == 0 ? 0 : ticksToNs(now - lastSampleAt)
     lastSampleAt = now
+    let seconds = Double(wallNs) / 1e9
     return [
       "cores": coreLoads(),
-      "memory": memory(),
+      "cpuUser": cpuUser,
+      "cpuSystem": cpuSystem,
+      "machine": machine.sample(seconds: seconds),
+      "memory": memory(seconds: seconds),
       "thermal": ProcessInfo.processInfo.thermalState.rawValue,
-      "processes": processes(wallNs: wallNs),
+      "processes": processes(wallNs: wallNs, detail: detail),
       "myUid": Int(getuid()),
     ]
   }
@@ -98,15 +111,24 @@ final class SystemProbe {
     }
     defer { lastCoreTicks = ticks }
     guard lastCoreTicks.count == ticks.count else { return ticks.map { _ in 0 } }
+    var sums = [Double](repeating: 0, count: Int(CPU_STATE_MAX))
+    defer {
+      let all = sums.reduce(0, +)
+      if all > 0 {
+        cpuUser = (sums[Int(CPU_STATE_USER)] + sums[Int(CPU_STATE_NICE)]) / all
+        cpuSystem = sums[Int(CPU_STATE_SYSTEM)] / all
+      }
+    }
     return zip(ticks, lastCoreTicks).map { now, prev in
       let d = (0..<Int(CPU_STATE_MAX)).map { Double(now[$0] &- prev[$0]) }
       let total = d.reduce(0, +)
+      for i in d.indices { sums[i] += d[i] }
       guard total > 0 else { return 0 }
       return (total - d[Int(CPU_STATE_IDLE)]) / total
     }
   }
 
-  private func memory() -> [String: Any] {
+  private func memory(seconds: Double) -> [String: Any] {
     var stats = vm_statistics64()
     var count = mach_msg_type_number_t(
       MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
@@ -125,6 +147,8 @@ final class SystemProbe {
       result["compressed"] = Int(UInt64(stats.compressor_page_count) * page)
       result["cached"] = Int(
         (UInt64(stats.external_page_count) + UInt64(stats.purgeable_count)) * page)
+      if let r = swapIn.rate(stats.swapins * page, seconds: seconds) { result["swapInRate"] = r }
+      if let r = swapOut.rate(stats.swapouts * page, seconds: seconds) { result["swapOutRate"] = r }
     }
     var level: Int32 = 0
     var size = MemoryLayout<Int32>.size
@@ -141,13 +165,20 @@ final class SystemProbe {
 
   // MARK: - Processes (客)
 
-  private func processes(wallNs: UInt64) -> [[String: Any]] {
+  private func processes(wallNs: UInt64, detail: Bool) -> [[String: Any]] {
     let capacity = Int(proc_listallpids(nil, 0)) + 64
     var pids = [pid_t](repeating: 0, count: capacity)
     let n = Int(proc_listallpids(&pids, Int32(capacity * MemoryLayout<pid_t>.size)))
     guard n > 0 else { return [] }
 
+    let seconds = Double(wallNs) / 1e9
+    let traffic = MachineProbe.processTraffic()
     var times: [pid_t: UInt64] = [:]
+    var disks: [pid_t: (read: UInt64, write: UInt64)] = [:]
+    let basics = ProcessProbe.basics()
+    let gpuTimes = ProcessProbe.gpuTimes()
+    let awake = ProcessProbe.keepingAwake()
+    let details = extras.details(wanted: detail)
     var list: [[String: Any]] = []
     list.reserveCapacity(n)
     let pathBuf = UnsafeMutablePointer<CChar>.allocate(capacity: Int(MAXPATHLEN) * 4)
@@ -185,15 +216,37 @@ final class SystemProbe {
       var task = proc_taskinfo()
       let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
       if proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize {
-        let cpuNs = ticksToNs(task.pti_total_user + task.pti_total_system)
-        times[pid] = cpuNs
-        if wallNs > 0, let prev = lastProcTimes[pid], cpuNs >= prev {
-          entry["cpu"] = Double(cpuNs - prev) / Double(wallNs) * 100
-        } else {
-          entry["cpu"] = 0.0
-        }
+        times[pid] = ticksToNs(task.pti_total_user + task.pti_total_system)
         entry["threads"] = Int(task.pti_threadnum)
         entry["memory"] = Int(task.pti_resident_size)
+      } else if let basic = basics[pid] {
+        // Another user's process.
+        times[pid] = basic.cpu
+        entry["memory"] = basic.memory
+      }
+      if let cpuNs = times[pid] {
+        entry["cpuTime"] = Double(cpuNs) / 1e9
+        if wallNs > 0, let prev = lastProcTimes[pid], cpuNs >= prev {
+          entry["cpu"] = Double(cpuNs - prev) / Double(wallNs) * 100
+        }
+      }
+      if let gpuNs = gpuTimes[pid] {
+        entry["gpuTime"] = Double(gpuNs) / 1e9
+        if wallNs > 0, let prev = lastProcGpu[pid], gpuNs >= prev {
+          entry["gpu"] = Double(gpuNs - prev) / Double(wallNs) * 100
+        }
+      }
+      if awake.contains(pid) { entry["awake"] = true }
+      if ProcessProbe.isTranslated(pid) { entry["translated"] = true }
+      if let d = details[pid] {
+        entry["power"] = d.power
+        entry["machPorts"] = d.ports
+        entry["wakeups"] = d.wakeups
+        entry["compressed"] = d.compressed
+        if entry["threads"] == nil {
+          entry["threads"] = d.threads
+          entry["memory"] = d.memory
+        }
       }
       // Activity Monitor's "Memory" column is the physical footprint.
       var usage = rusage_info_v4()
@@ -202,10 +255,36 @@ final class SystemProbe {
           proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
         }
       }
-      if rc == 0 { entry["memory"] = Int(usage.ri_phys_footprint) }
+      if rc == 0 {
+        entry["memory"] = Int(usage.ri_phys_footprint)
+        let moved = (read: usage.ri_diskio_bytesread, write: usage.ri_diskio_byteswritten)
+        disks[pid] = moved
+        entry["readTotal"] = Int(clamping: moved.read)
+        entry["writeTotal"] = Int(clamping: moved.write)
+        if seconds > 0, let prev = lastProcDisk[pid], moved.read >= prev.read,
+          moved.write >= prev.write
+        {
+          entry["read"] = Double(moved.read - prev.read) / seconds
+          entry["write"] = Double(moved.write - prev.write) / seconds
+        }
+      }
+      if let moved = traffic[pid] {
+        entry["rxTotal"] = Int(clamping: moved.rx)
+        entry["txTotal"] = Int(clamping: moved.tx)
+        entry["rxPackets"] = Int(clamping: moved.rxPackets)
+        entry["txPackets"] = Int(clamping: moved.txPackets)
+        // Falls when a connection closes, as only open ones are counted.
+        if seconds > 0, let prev = lastProcNet[pid], moved.rx >= prev.rx, moved.tx >= prev.tx {
+          entry["rx"] = Double(moved.rx - prev.rx) / seconds
+          entry["tx"] = Double(moved.tx - prev.tx) / seconds
+        }
+      }
       list.append(entry)
     }
     lastProcTimes = times
+    lastProcDisk = disks
+    lastProcNet = traffic
+    lastProcGpu = gpuTimes
     return list
   }
 

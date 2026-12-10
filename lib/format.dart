@@ -25,3 +25,25 @@ String formatSince(DateTime? started, DateTime now) {
 
 String formatPercent(double v) =>
     v < 10 ? v.toStringAsFixed(1) : v.round().toString();
+
+/// Bytes per second: `0 B/s`, `1.5 MB/s`, and `—` when unknown.
+String formatRate(double? bytesPerSecond) {
+  if (bytesPerSecond == null) return '—';
+  final b = bytesPerSecond.round();
+  return b <= 0 ? '0 B/s' : '${formatBytes(b)}/s';
+}
+
+/// CPU time like `0:07.31` or `12:05:40`.
+String formatCpuTime(double seconds) {
+  final s = seconds.floor();
+  String two(int n) => n.toString().padLeft(2, '0');
+  if (s >= 3600) return '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}';
+  return '${s ~/ 60}:${two(s % 60)}.${two(((seconds - s) * 100).floor())}';
+}
+
+/// `48分`, `2時間5分`.
+String formatMinutes(int minutes) {
+  if (minutes < 60) return '$minutes分';
+  final rest = minutes % 60;
+  return '${minutes ~/ 60}時間${rest == 0 ? '' : '$rest分'}';
+}

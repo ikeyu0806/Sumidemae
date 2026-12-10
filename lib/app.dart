@@ -7,6 +7,7 @@ import 'theme/palette.dart';
 import 'theme/theme.dart';
 import 'widgets/guest_table.dart';
 import 'widgets/hearth.dart';
+import 'widgets/overview.dart';
 import 'widgets/port_table.dart';
 import 'widgets/vessels.dart';
 import 'widgets/washi.dart';
@@ -29,7 +30,7 @@ class SumidemaeApp extends StatelessWidget {
 }
 
 /// The whole window: the title strip, the CPU / memory / heat band, and below it the
-/// processes or the listening ports.
+/// overview, the processes or the listening ports.
 class Room extends StatefulWidget {
   const Room({super.key, required this.sampler});
 
@@ -69,9 +70,11 @@ class _RoomState extends State<Room> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  _tabButton(p, 0, 'プロセス'),
+                  _tabButton(p, 0, '概要'),
                   const SizedBox(width: 20),
-                  _tabButton(p, 1, 'ポート'),
+                  _tabButton(p, 1, 'プロセス'),
+                  const SizedBox(width: 20),
+                  _tabButton(p, 2, 'ポート'),
                 ],
               ),
             ),
@@ -83,6 +86,7 @@ class _RoomState extends State<Room> {
                   IndexedStack(
                     index: _tab,
                     children: [
+                      Overview(sampler: widget.sampler),
                       GuestTable(sampler: widget.sampler),
                       PortTable(sampler: widget.sampler),
                     ],
@@ -361,7 +365,11 @@ class _RoomState extends State<Room> {
   Widget _tabButton(SumiPalette p, int index, String label) {
     final active = _tab == index;
     return InkWell(
-      onTap: () => setState(() => _tab = index),
+      onTap: () {
+        setState(() => _tab = index);
+        widget.sampler.detail = index == 1;
+        if (index == 1) widget.sampler.refresh();
+      },
       child: Container(
         padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
         decoration: BoxDecoration(

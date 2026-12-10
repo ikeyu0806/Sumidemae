@@ -8,9 +8,9 @@ class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
-    self.setContentSize(NSSize(width: 1040, height: 720))
+    self.setContentSize(NSSize(width: 1080, height: 800))
     self.center()
-    self.minSize = NSSize(width: 720, height: 480)
+    self.minSize = NSSize(width: 880, height: 640)
     self.setFrameAutosaveName("SumidemaeMain")
 
     // Sumidemae draws its own title area on washi, like Temae.

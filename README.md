@@ -27,10 +27,12 @@ swift scripts/make_icon.swift
 ## 最初に作る範囲（MVP）
 
 1. **上の帯**：CPU（コアごと）、メモリ（使用量と逼迫度）、温度（熱の状態）。2 秒ごとに更新します。
-2. **プロセス一覧**：CPU・メモリ・名前・PID で並べ替えられ、名前で絞り込めます。選んで「終了」で SIGTERM、⌥ を押しながらだと SIGKILL を送ります（確認あり）。
+2. **プロセス一覧**：「すべて」「CPU」「メモリ」「電力」「ディスク」「ネットワーク」で列を切り替えられ、どの列でも並べ替えられます。名前で絞り込めます。選んで「終了」で SIGTERM、⌥ を押しながらだと SIGKILL を送ります（確認あり）。
 3. **ポート一覧（LISTEN）**：ポート、アドレス、プロセス、PID を並べ、その場で止められます。
 
-MVP に入れないもの（次の段階）：プロジェクト単位の集約、消し忘れ dev サーバーの検出、メニューバー常駐、ディスクとネットワーク、Temae との連携。
+4. **概要**：直近 5 分のネットワーク、ディスクの読み書き、CPU と GPU、メモリのグラフと、ストレージの空き、電源、システムの情報。
+
+入れないもの（次の段階）：プロジェクト単位の集約、消し忘れ dev サーバーの検出、メニューバー常駐、Temae との連携。
 
 ## Temae との関係
 
@@ -47,11 +49,11 @@ Sumidemae は Temae とは別のアプリです。MVP では連携しません�
 
 ## 仕組み
 
-Flutter（macOS）で画面を作り、数値は Swift 側（`macos/Runner/SystemProbe.swift`）で取って MethodChannel `dev.ikeyu.sumidemae/probe` で渡します。
+Flutter（macOS）で画面を作り、数値は Swift 側（`macos/Runner/` の `SystemProbe.swift`、`MachineProbe.swift`、`ProcessProbe.swift`）で取って MethodChannel `dev.ikeyu.sumidemae/probe` で渡します。
 
 | メソッド | 中身 |
 |---|---|
-| `snapshot` | コアごとの CPU、メモリ、熱、プロセス一覧（CPU% は前回との差分から計算） |
+| `snapshot` | コアごとの CPU、メモリ、熱、プロセス一覧、ディスク、ネットワーク、ストレージ、GPU、電源（毎秒の値は前回との差分から計算）。`detail` を渡すと `top` の値も読む |
 | `listeningPorts` | `lsof -iTCP -sTCP:LISTEN -nP -F` の結果 |
 | `signal` | `kill(pid, sig)`。自分のプロセス以外は失敗することがある |
 
@@ -61,12 +63,18 @@ Flutter（macOS）で画面を作り、数値は Swift 側（`macos/Runner/Syste
 - コアごとの CPU：`host_processor_info`
 - メモリ：`host_statistics64`、`sysctl kern.memorystatus_vm_pressure_level`
 - 熱：`ProcessInfo.thermalState`
+- ディスク：IOKit の `IOBlockStorageDriver`、プロセスごとは `proc_pid_rusage`
+- ネットワーク：`sysctl` の `IFMIB_IFDATA`（`getifaddrs` などは 32 ビットに丸められる）、プロセスごとは `nettop`（開いている接続の分だけ）
+- GPU：IOKit の `IOAccelerator` とそのクライアント
+- 電源：IOKit の `AppleSmartBattery`、`IOPMCopyAssertionsByProcess`
+- ほかのユーザーのプロセス：`ps`。エネルギー影響、Mach ポート、圧縮、アイドル復帰は `top`（プロセス一覧を開いている間だけ、10 秒ごと）
 
 注意していること：
 
 - Apple Silicon では `pti_total_user` / `pti_total_system` の単位が mach ticks。`mach_timebase_info` で ns に換算しないと CPU% が大きくずれる
-- App Sandbox は切っている（自分用なので問題なし）。root 所有のプロセスは取れない情報がある
-- 本家の「エネルギー影響」は非公開の計算なので、再現しない
+- App Sandbox は切っている（自分用なので問題なし）。root 所有のプロセスのディスクの読み書きは取れない
+- 「エネルギー影響」は `top` の POWER。本家の値とは少しずれることがある
+- 本家にあってここにないもの：App Nap、サンドボックスの有無（公開 API がない）
 
 ## 必要なもの
 

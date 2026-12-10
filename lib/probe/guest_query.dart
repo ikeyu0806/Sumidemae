@@ -1,6 +1,35 @@
 import 'models.dart';
 
-enum GuestSort { name, cpu, memory, threads, since, pid, user }
+enum GuestSort {
+  name,
+  cpu,
+  memory,
+  disk,
+  net,
+  threads,
+  since,
+  pid,
+  user,
+  read,
+  write,
+  readTotal,
+  writeTotal,
+  rx,
+  tx,
+  rxTotal,
+  txTotal,
+  rxPackets,
+  txPackets,
+  cpuTime,
+  gpu,
+  gpuTime,
+  power,
+  machPorts,
+  wakeups,
+  compressed,
+  awake,
+  kind,
+}
 
 /// How the guest list is filtered and ordered.
 class GuestQuery {
@@ -49,6 +78,28 @@ class GuestQuery {
       GuestSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       GuestSort.cpu => a.cpu.compareTo(b.cpu),
       GuestSort.memory => a.memory.compareTo(b.memory),
+      // What cannot be read sorts below what is idle.
+      GuestSort.disk => _numbers(a.disk, b.disk),
+      GuestSort.net => _numbers(a.net, b.net),
+      GuestSort.read => _numbers(a.read, b.read),
+      GuestSort.write => _numbers(a.write, b.write),
+      GuestSort.readTotal => _numbers(a.readTotal, b.readTotal),
+      GuestSort.writeTotal => _numbers(a.writeTotal, b.writeTotal),
+      GuestSort.rx => _numbers(a.rx, b.rx),
+      GuestSort.tx => _numbers(a.tx, b.tx),
+      GuestSort.rxTotal => _numbers(a.rxTotal, b.rxTotal),
+      GuestSort.txTotal => _numbers(a.txTotal, b.txTotal),
+      GuestSort.rxPackets => _numbers(a.rxPackets, b.rxPackets),
+      GuestSort.txPackets => _numbers(a.txPackets, b.txPackets),
+      GuestSort.cpuTime => _numbers(a.cpuTime, b.cpuTime),
+      GuestSort.gpu => _numbers(a.gpu, b.gpu),
+      GuestSort.gpuTime => _numbers(a.gpuTime, b.gpuTime),
+      GuestSort.power => _numbers(a.power, b.power),
+      GuestSort.machPorts => _numbers(a.machPorts, b.machPorts),
+      GuestSort.wakeups => _numbers(a.wakeups, b.wakeups),
+      GuestSort.compressed => _numbers(a.compressed, b.compressed),
+      GuestSort.awake => _flags(a.keepsAwake, b.keepsAwake),
+      GuestSort.kind => _flags(a.translated, b.translated),
       GuestSort.threads => a.threads.compareTo(b.threads),
       // Longest stay = earliest start, so compare the other way round.
       GuestSort.since => (b.started?.millisecondsSinceEpoch ?? 0).compareTo(
@@ -63,6 +114,9 @@ class GuestQuery {
     });
     return out;
   }
+
+  static int _numbers(num? a, num? b) => (a ?? -1).compareTo(b ?? -1);
+  static int _flags(bool a, bool b) => (a ? 1 : 0).compareTo(b ? 1 : 0);
 
   static bool _matches(Guest g, String needle) {
     if (needle.isEmpty) return true;
