@@ -6,7 +6,7 @@ import '../theme/palette.dart';
 import '../theme/theme.dart';
 import 'dismiss.dart';
 
-/// 戸口: TCP ports in LISTEN, and the guest keeping each one.
+/// TCP ports in LISTEN, and the guest keeping each one.
 class PortTable extends StatelessWidget {
   const PortTable({super.key, required this.sampler});
 
@@ -26,7 +26,7 @@ class PortTable extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
               child: Text(
-                '開いている戸口 ${ports.length} 口　· 柿色は他のマシンからも入れる戸口です',
+                '開いているポート ${ports.length} 件　· 柿色は他のマシンからも接続できます',
                 style: TextStyle(fontSize: 12, color: p.textMuted),
               ),
             ),
@@ -36,7 +36,7 @@ class PortTable extends StatelessWidget {
               child: ports.isEmpty
                   ? Center(
                       child: Text(
-                        '開いている戸口はありません',
+                        '開いているポートはありません',
                         style: minchoStyle(p.textMuted, fontSize: 14),
                       ),
                     )
@@ -66,13 +66,13 @@ class PortTable extends StatelessWidget {
           const SizedBox(width: 14),
           SizedBox(width: 80, child: Text('ポート', style: s())),
           SizedBox(width: 150, child: Text('アドレス', style: s())),
-          Expanded(child: Text('客', style: s())),
+          Expanded(child: Text('プロセス', style: s())),
           SizedBox(
             width: 72,
             child: Text('PID', style: s(), textAlign: TextAlign.right),
           ),
           const SizedBox(width: 16),
-          SizedBox(width: 100, child: Text('持ち主', style: s())),
+          SizedBox(width: 100, child: Text('ユーザー', style: s())),
           const SizedBox(width: 110),
           const SizedBox(width: 14),
         ],
@@ -155,7 +155,7 @@ class PortTable extends StatelessWidget {
                   name: g?.name ?? port.command,
                   detail: '${port.address}:${port.port} を開いています',
                 ),
-                child: const Text('止める'),
+                child: const Text('終了'),
               ),
             ),
           ),

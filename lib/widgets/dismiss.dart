@@ -5,7 +5,7 @@ import '../probe/probe.dart';
 import '../theme/palette.dart';
 import '../theme/theme.dart';
 
-/// 「お引き取り願う」: asks before sending SIGTERM (or SIGKILL with ⌥) to a
+/// Asks before sending SIGTERM (or SIGKILL with ⌥) to a
 /// guest, then reports how it went. Returns true when the signal was sent.
 Future<bool> askGuestToLeave(
   BuildContext context, {
@@ -25,7 +25,7 @@ Future<bool> askGuestToLeave(
         side: BorderSide(color: p.border),
       ),
       title: Text(
-        force ? 'すぐに帰ってもらいますか？' : 'お引き取り願いますか？',
+        force ? 'プロセスを強制終了しますか？' : 'プロセスを終了しますか？',
         style: minchoStyle(p.text, fontSize: 17, weight: FontWeight.w600),
       ),
       content: Column(
@@ -42,7 +42,7 @@ Future<bool> askGuestToLeave(
           ],
           const SizedBox(height: 12),
           Text(
-            force ? 'SIGKILL を送ります。片付けをする間もなく終わるので、保存していないものは失われます。' : 'SIGTERM を送ります。ふつうは片付けをしてから終わります。\n⌥ を押しながら選ぶと SIGKILL になります。',
+            force ? 'SIGKILL を送ります。すぐに終了するため、保存していない内容は失われます。' : 'SIGTERM を送り、通常の終了を求めます。\n⌥ を押しながら選ぶと強制終了（SIGKILL）になります。',
             style: TextStyle(
               fontSize: 12.5,
               color: p.textSecondary,
@@ -54,7 +54,7 @@ Future<bool> askGuestToLeave(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text('やめる', style: TextStyle(color: p.textSecondary)),
+          child: Text('キャンセル', style: TextStyle(color: p.textSecondary)),
         ),
         FilledButton(
           autofocus: true,
@@ -63,7 +63,7 @@ Future<bool> askGuestToLeave(
             foregroundColor: p.surface,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(force ? 'すぐに帰す' : 'お引き取り願う'),
+          child: Text(force ? '強制終了' : '終了'),
         ),
       ],
     ),
@@ -72,16 +72,16 @@ Future<bool> askGuestToLeave(
   final messenger = ScaffoldMessenger.of(context);
   try {
     await sampler.probe.signal(pid, force ? sigkill : sigterm);
-    messenger.showSnackBar(_snack(p, '$name にお引き取り願いました'));
+    messenger.showSnackBar(_snack(p, '$name に終了シグナルを送りました'));
     await sampler.refresh();
     return true;
   } on PlatformException catch (e) {
     final why = e.code == 'errno1'
-        ? '権限がありません（root や他のユーザーの客です）'
+        ? '権限がありません（root や他のユーザーのプロセスです）'
         : e.code == 'errno3'
-        ? 'もう帰っていました'
+        ? 'すでに終了していました'
         : e.message ?? e.code;
-    messenger.showSnackBar(_snack(p, '$name に帰ってもらえませんでした：$why', failed: true));
+    messenger.showSnackBar(_snack(p, '$name を終了できませんでした：$why', failed: true));
     await sampler.refresh();
     return false;
   }

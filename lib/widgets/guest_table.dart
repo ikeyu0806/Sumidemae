@@ -22,9 +22,9 @@ const _cols = [
   _Col('CPU %', GuestSort.cpu, 72),
   _Col('メモリ', GuestSort.memory, 88),
   _Col('スレッド', GuestSort.threads, 64),
-  _Col('滞在', GuestSort.since, 64),
+  _Col('経過時間', GuestSort.since, 64),
   _Col('PID', GuestSort.pid, 72),
-  _Col('持ち主', GuestSort.user, 112, right: false),
+  _Col('ユーザー', GuestSort.user, 112, right: false),
 ];
 
 const double _rowHeight = 26;
@@ -171,7 +171,7 @@ class _GuestTableState extends State<GuestTable> {
           ),
           const SizedBox(width: 12),
           FilterChip(
-            label: const Text('自分の客だけ'),
+            label: const Text('自分のプロセスだけ'),
             labelStyle: TextStyle(fontSize: 12, color: p.textSecondary),
             selected: _query.onlyMine,
             showCheckmark: true,
@@ -185,7 +185,7 @@ class _GuestTableState extends State<GuestTable> {
           ),
           const Spacer(),
           Text(
-            shown == total ? '$total 人' : '$shown / $total 人',
+            shown == total ? '$total 件' : '$shown / $total 件',
             style: TextStyle(fontSize: 12, color: p.textMuted),
           ),
         ],
@@ -322,7 +322,7 @@ class _GuestTableState extends State<GuestTable> {
           Expanded(
             child: g == null
                 ? Text(
-                    '客を選ぶと、お引き取り願えます（⌫ でも。⌥ を押しながらだと SIGKILL）',
+                    'プロセスを選んで終了できます（⌫、⌥ を押しながらで強制終了）',
                     style: TextStyle(fontSize: 12, color: p.textMuted),
                   )
                 : Text.rich(
@@ -355,7 +355,7 @@ class _GuestTableState extends State<GuestTable> {
               ),
               visualDensity: VisualDensity.compact,
             ),
-            child: const Text('お引き取り願う'),
+            child: const Text('終了'),
           ),
         ],
       ),

@@ -19,7 +19,7 @@ class SumidemaeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '炭手前',
+      title: 'Sumidemae',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(SumiPalette.day),
       darkTheme: buildTheme(SumiPalette.night),
@@ -28,8 +28,8 @@ class SumidemaeApp extends StatelessWidget {
   }
 }
 
-/// The whole window: the title strip, the 火加減 band, and below it the
-/// guests (客) or the doorways (戸口).
+/// The whole window: the title strip, the CPU / memory / heat band, and below it the
+/// processes or the listening ports.
 class Room extends StatefulWidget {
   const Room({super.key, required this.sampler});
 
@@ -69,9 +69,9 @@ class _RoomState extends State<Room> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  _tabButton(p, 0, '客', 'プロセス'),
+                  _tabButton(p, 0, 'プロセス'),
                   const SizedBox(width: 20),
-                  _tabButton(p, 1, '戸口', 'ポート'),
+                  _tabButton(p, 1, 'ポート'),
                 ],
               ),
             ),
@@ -125,20 +125,11 @@ class _RoomState extends State<Room> {
           children: [
             const SizedBox(width: 84), // the traffic lights
             Text(
-              '炭手前',
+              'Sumidemae',
               style: minchoStyle(
                 p.ink,
                 fontSize: 16,
                 weight: FontWeight.w600,
-                letterSpacing: 3,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'Sumidemae',
-              style: TextStyle(
-                fontSize: 11,
-                color: p.textMuted,
                 letterSpacing: 1,
               ),
             ),
@@ -149,14 +140,14 @@ class _RoomState extends State<Room> {
                 final s = widget.sampler;
                 if (s.error != null) {
                   return Text(
-                    '読めませんでした：${s.error}',
+                    '取得できませんでした：${s.error}',
                     style: TextStyle(fontSize: 11.5, color: p.failure),
                   );
                 }
                 final t = s.updatedAt;
                 return Text(
                   t == null
-                      ? '火をおこしています…'
+                      ? '読み込み中…'
                       : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')} 更新',
                   style: monoStyle(p.textMuted, fontSize: 11),
                 );
@@ -185,9 +176,9 @@ class _RoomState extends State<Room> {
               children: [
                 _caption(
                   p,
-                  '炉',
-                  '火加減 ${(load * 100).round()}%',
-                  s.cores.isEmpty ? '' : '炭 ${s.cores.length} 本（コアごと）',
+                  'CPU',
+                  '${(load * 100).round()}%',
+                  s.cores.isEmpty ? '' : '${s.cores.length} コア',
                   color: load >= 0.85
                       ? p.failure
                       : (load >= 0.5 ? p.warning : null),
@@ -211,14 +202,14 @@ class _RoomState extends State<Room> {
               children: [
                 _caption(
                   p,
-                  '水指',
+                  'メモリ',
                   mem.total == 0
-                      ? 'メモリ'
+                      ? '—'
                       : '${formatBytes(mem.used)} / ${formatBytes(mem.total)}',
                   switch (mem.pressure) {
-                    Pressure.normal => '澄んでいます',
-                    Pressure.warn => '濁ってきました',
-                    Pressure.critical => 'ひどく濁っています',
+                    Pressure.normal => '余裕あり',
+                    Pressure.warn => 'やや逼迫',
+                    Pressure.critical => '逼迫',
                   },
                   color: switch (mem.pressure) {
                     Pressure.normal => null,
@@ -260,14 +251,14 @@ class _RoomState extends State<Room> {
               children: [
                 _caption(
                   p,
-                  '釜',
+                  '温度',
                   switch (s.heat) {
-                    Heat.nominal => '平常',
-                    Heat.fair => 'やや温かい',
-                    Heat.serious => '熱い',
-                    Heat.critical => '煮えたぎっています',
+                    Heat.nominal => '通常',
+                    Heat.fair => 'やや高い',
+                    Heat.serious => '高い',
+                    Heat.critical => '非常に高い',
                   },
-                  '熱の状態',
+                  '',
                   color: switch (s.heat) {
                     Heat.nominal || Heat.fair => null,
                     Heat.serious => p.warning,
@@ -367,7 +358,7 @@ class _RoomState extends State<Room> {
     );
   }
 
-  Widget _tabButton(SumiPalette p, int index, String label, String sub) {
+  Widget _tabButton(SumiPalette p, int index, String label) {
     final active = _tab == index;
     return InkWell(
       onTap: () => setState(() => _tab = index),
@@ -394,8 +385,6 @@ class _RoomState extends State<Room> {
                 letterSpacing: 2,
               ),
             ),
-            const SizedBox(width: 6),
-            Text(sub, style: TextStyle(fontSize: 11, color: p.textMuted)),
           ],
         ),
       ),
