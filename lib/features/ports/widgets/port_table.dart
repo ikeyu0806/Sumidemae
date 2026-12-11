@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../probe/models.dart';
-import '../probe/probe.dart';
-import '../theme/palette.dart';
-import '../theme/theme.dart';
-import 'dismiss.dart';
+import '../../../shared/probe/models.dart';
+import '../../../shared/probe/probe.dart';
+import '../../../shared/theme/palette.dart';
+import '../../../shared/theme/theme.dart';
+import '../../../shared/widgets/dismiss.dart';
 
 /// TCP ports in LISTEN, and the guest keeping each one.
 class PortTable extends StatelessWidget {

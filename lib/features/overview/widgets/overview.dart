@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../format.dart';
-import '../probe/history.dart';
-import '../probe/models.dart';
-import '../probe/probe.dart';
-import '../theme/palette.dart';
-import '../theme/theme.dart';
+import '../../../shared/probe/history.dart';
+import '../../../shared/probe/models.dart';
+import '../../../shared/probe/probe.dart';
+import '../../../shared/theme/palette.dart';
+import '../../../shared/theme/theme.dart';
+import '../../../shared/utils/format.dart';
 import 'trend_chart.dart';
 
 /// The state of the machine at a glance: network, disk, CPU and GPU over

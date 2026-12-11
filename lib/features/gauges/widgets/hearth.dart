@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/palette.dart';
+import '../../../shared/theme/palette.dart';
 
 /// 炉: the hearth seen from above. Each core is one stick of charcoal that
 /// glows red as it works. Changes ease in over a moment instead of

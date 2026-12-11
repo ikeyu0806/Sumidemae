@@ -1,13 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../format.dart';
-import '../probe/guest_query.dart';
-import '../probe/models.dart';
-import '../probe/probe.dart';
-import '../theme/palette.dart';
-import '../theme/theme.dart';
-import 'dismiss.dart';
+import '../../../shared/probe/models.dart';
+import '../../../shared/probe/probe.dart';
+import '../../../shared/theme/palette.dart';
+import '../../../shared/theme/theme.dart';
+import '../../../shared/utils/format.dart';
+import '../../../shared/widgets/dismiss.dart';
+import '../guest_query.dart';
 
 class _Col {
   const _Col(

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../probe/models.dart';
-import '../theme/palette.dart';
+import '../../../shared/probe/models.dart';
+import '../../../shared/theme/palette.dart';
 
 /// 水指: a lidded water jar. The water level is the memory in use, and the
 /// water turns murky as memory pressure rises.

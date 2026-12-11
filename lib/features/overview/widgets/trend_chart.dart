@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/palette.dart';
-import '../theme/theme.dart';
+import '../../../shared/theme/palette.dart';
+import '../../../shared/theme/theme.dart';
 
 /// One line of a [TrendChart].
 class TrendSeries {

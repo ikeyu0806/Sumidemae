@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
-import 'probe/probe.dart';
+import 'app/app.dart';
+import 'shared/probe/probe.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
